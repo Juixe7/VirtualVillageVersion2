@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Three.js Infinite Landscape - Interactive Village</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: linear-gradient(to bottom, #87CEEB, #98FB98);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        canvas {
+            display: block;
+        }
+        
+        #info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            background: rgba(0, 0, 0, 0.75);
+            padding: 20px;
+            border-radius: 12px;
+            z-index: 100;
+            font-size: 14px;
+            line-height: 1.8;
+            white-space: pre-line;
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+            max-width: 320px;
+            font-family: 'Courier New', monospace;
+        }
+        
+        #loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            font-size: 28px;
+            background: rgba(0, 0, 0, 0.85);
+            padding: 40px 60px;
+            border-radius: 20px;
+            z-index: 1000;
+            backdrop-filter: blur(15px);
+            border: 3px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 10px 50px rgba(0, 0, 0, 0.6);
+            animation: pulse 2s infinite;
+            text-align: center;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+            50% { opacity: 0.8; transform: translate(-50%, -50%) scale(1.02); }
+        }
+        
+        .hint {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.75);
+            color: white;
+            padding: 18px 35px;
+            border-radius: 30px;
+            font-size: 16px;
+            z-index: 100;
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(255, 255, 255, 0.15);
+            animation: fadeInUp 0.6s ease-out;
+            box-shadow: 0 6px 25px rgba(0, 0, 0, 0.4);
+        }
+
+        @keyframes fadeInUp {
+            from {
+                transform: translate(-50%, 30px);
+                opacity: 0;
+            }
+            to {
+                transform: translate(-50%, 0);
+                opacity: 1;
+            }
+        }
+
+        /* Emote panel */
+        #emote-panel {
+            position: absolute;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px 25px;
+            border-radius: 50px;
+            display: none;
+            gap: 15px;
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+            z-index: 100;
+        }
+
+        #emote-panel.active {
+            display: flex;
+            animation: slideUp 0.4s ease-out;
+        }
+
+        @keyframes slideUp {
+            from {
+                transform: translate(-50%, 50px);
+                opacity: 0;
+            }
+            to {
+                transform: translate(-50%, 0);
+                opacity: 1;
+            }
+        }
+
+        .emote-button {
+            background: rgba(255, 255, 255, 0.15);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            width: 60px;
+            height: 60px;
+            font-size: 32px;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .emote-button:hover {
+            background: rgba(255, 255, 255, 0.25);
+            transform: scale(1.15);
+            border-color: rgba(255, 215, 0, 0.8);
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.5);
+        }
+
+        .emote-button::after {
+            content: attr(data-key);
+            position: absolute;
+            bottom: -20px;
+            font-size: 10px;
+            color: white;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 2px 6px;
+            border-radius: 8px;
+            opacity: 0.8;
+        }
+
+        /* Status indicator */
+        .status {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.75);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 25px;
+            font-size: 14px;
+            font-weight: bold;
+            z-index: 100;
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+        }
+
+        .status.free-cam {
+            background: rgba(33, 150, 243, 0.75);
+            border-color: rgba(33, 150, 243, 0.5);
+        }
+
+        .status.follow-cam {
+            background: rgba(76, 175, 80, 0.75);
+            border-color: rgba(76, 175, 80, 0.5);
+        }
+
+        /* Feature highlights */
+        .feature-list {
+            position: absolute;
+            bottom: 30px;
+            right: 30px;
+            background: rgba(0, 0, 0, 0.75);
+            color: white;
+            padding: 20px;
+            border-radius: 12px;
+            font-size: 13px;
+            line-height: 1.8;
+            z-index: 100;
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 6px 25px rgba(0, 0, 0, 0.4);
+            max-width: 280px;
+        }
+
+        .feature-list h3 {
+            margin: 0 0 10px 0;
+            font-size: 16px;
+            color: #FFD700;
+        }
+
+        .feature-list ul {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .feature-list li {
+            padding: 4px 0;
+            padding-left: 20px;
+            position: relative;
+        }
+
+        .feature-list li::before {
+            content: '✓';
+            position: absolute;
+            left: 0;
+            color: #4CAF50;
+            font-weight: bold;
+        }
+
+        /* Collision warning */
+        .collision-warning {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(255, 0, 0, 0.9);
+            color: white;
+            padding: 15px 30px;
+            border-radius: 10px;
+            font-size: 18px;
+            font-weight: bold;
+            z-index: 200;
+            display: none;
+            animation: shake 0.5s;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translate(-50%, -50%); }
+            25% { transform: translate(-48%, -50%); }
+            75% { transform: translate(-52%, -50%); }
+        }
+    </style>
+</head>
+<body>
+    <div id="info">
+        Three.js Infinite Landscape
+        
+        Loading...
+    </div>
+
+    <div class="status free-cam" id="status">
+        🎥 FREE CAMERA
+    </div>
+    
+    <div class="hint">
+        🖱️ Click on any red player to select and control them!
+    </div>
+    
+    <div id="emote-panel">
+        <button class="emote-button" data-key="1" onclick="window.emoteClick('😊')">😊</button>
+        <button class="emote-button" data-key="2" onclick="window.emoteClick('👋')">👋</button>
+        <button class="emote-button" data-key="3" onclick="window.emoteClick('❤️')">❤️</button>
+        <button class="emote-button" data-key="4" onclick="window.emoteClick('😮')">😮</button>
+        <button class="emote-button" data-key="5" onclick="window.emoteClick('💬')">💬</button>
+        <button class="emote-button" data-key="6" onclick="window.emoteClick('⚡')">⚡</button>
+    </div>
+
+    <div class="feature-list">
+        <h3>✨ Features</h3>
+        <ul>
+            <li>Collision Detection</li>
+            <li>Player Selection</li>
+            <li>Emote System</li>
+            <li>Smooth Camera</li>
+            <li>Free Exploration</li>
+            <li>Interactive Village</li>
+        </ul>
+    </div>
+
+    <div class="collision-warning" id="collision-warning">
+        ⚠️ Can't walk through objects!
+    </div>
+    
+    <div id="loading">
+        🌍 Loading Landscape...
+        <div style="font-size: 14px; margin-top: 10px; opacity: 0.8;">
+            Preparing village and characters...
+        </div>
+    </div>
+    
+    <script type="module" src="/js/main.js"></script>
+    
+    <script>
+        // Global emote click handler
+        window.emoteClick = function(emote) {
+            // Dispatch custom event that the game will listen to
+            document.dispatchEvent(new CustomEvent('emote-selected', { detail: emote }));
+        };
+    </script>
+</body>
+</html>
